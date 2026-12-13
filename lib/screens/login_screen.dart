@@ -16,6 +16,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _form = GlobalKey<FormState>();
   final _user = TextEditingController();
   final _pass = TextEditingController();
+
   bool _sembunyi = true;
   bool _proses = false;
   String? _error;
@@ -28,28 +29,42 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _masuk() async {
-    if (_proses || !_form.currentState!.validate()) return;
+    if (_proses || !_form.currentState!.validate()) {
+      return;
+    }
+
     setState(() {
       _proses = true;
       _error = null;
     });
 
-    final ok = await Db.instance.login(
-      _user.text.trim(),
-      _pass.text,
-    );
-
-    if (!mounted) return;
-
-    if (ok) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
+    try {
+      final berhasil = await Db.instance.login(
+        _user.text.trim(),
+        _pass.text,
       );
-    } else {
+
+      if (!mounted) return;
+
+      if (berhasil) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const HomeScreen(),
+          ),
+        );
+      } else {
+        setState(() {
+          _proses = false;
+          _error = 'Username atau password salah';
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+
       setState(() {
         _proses = false;
-        _error = 'Username atau password salah';
+        _error = 'Terjadi kesalahan. Silakan coba lagi.';
       });
     }
   }
@@ -105,9 +120,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               ? Icons.visibility
                               : Icons.visibility_off,
                         ),
-                        onPressed: () => setState(
-                              () => _sembunyi = !_sembunyi,
-                        ),
+                        onPressed: () {
+                          setState(() {
+                            _sembunyi = !_sembunyi;
+                          });
+                        },
                       ),
                     ),
                     onFieldSubmitted: (_) => _masuk(),
@@ -125,7 +142,15 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 20),
                   FilledButton(
                     onPressed: _proses ? null : _masuk,
-                    child: const Text('Masuk'),
+                    child: _proses
+                        ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                      ),
+                    )
+                        : const Text('Masuk'),
                   ),
                 ],
               ),

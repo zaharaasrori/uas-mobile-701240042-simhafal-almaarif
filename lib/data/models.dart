@@ -33,7 +33,7 @@ class Santri {
   };
 
   factory Santri.fromMap(Map<String, Object?> m) => Santri(
-    id: m['id'] as int,
+    id: m['id'] as int?,
     nis: m['nis'] as String,
     nama: m['nama'] as String,
     kelas: m['kelas'] as String,
@@ -78,7 +78,7 @@ class Hafalan {
   };
 
   factory Hafalan.fromMap(Map<String, Object?> m) => Hafalan(
-    id: m['id'] as int,
+    id: m['id'] as int?,
     santriId: m['santri_id'] as int,
     tanggalSetor: m['tanggal_setor'] as String,
     surah: m['surah'] as String,
@@ -96,8 +96,6 @@ class TugasRumah {
   final String surahTarget;
   final String batasWaktu;
   final String status;
-
-  /// Hanya terisi dari query gabungan dengan tabel santri.
   final String namaSantri;
   final String kelas;
 
@@ -122,7 +120,7 @@ class TugasRumah {
   };
 
   factory TugasRumah.fromMap(Map<String, Object?> m) => TugasRumah(
-    id: m['id'] as int,
+    id: m['id'] as int?,
     santriId: m['santri_id'] as int,
     instruksi: m['instruksi'] as String,
     surahTarget: (m['surah_target'] as String?) ?? '',
