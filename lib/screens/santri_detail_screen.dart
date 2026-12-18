@@ -25,7 +25,10 @@ class SantriDetailScreen extends StatefulWidget {
 class _SantriDetailScreenState
     extends State<SantriDetailScreen> {
   late Santri _santri = widget.santri;
+
   List<Hafalan>? _hafalan;
+  List<Map<String, Object?>> _presensi = [];
+
   bool _memuat = true;
   String? _error;
   bool _mengirimWa = false;
@@ -39,8 +42,30 @@ class _SantriDetailScreenState
   Future<void> _muat() async {
     try {
       final semua = await Db.instance.daftarSantri();
+
       final hafalan =
       await Db.instance.riwayatHafalan(_santri.id!);
+
+      final sekarang = DateTime.now();
+      final batas = sekarang.subtract(
+        const Duration(days: 15),
+      );
+
+      final dariTanggal =
+          '${batas.year.toString().padLeft(4, '0')}-'
+          '${batas.month.toString().padLeft(2, '0')}-'
+          '${batas.day.toString().padLeft(2, '0')}';
+
+      final sampaiTanggal =
+          '${sekarang.year.toString().padLeft(4, '0')}-'
+          '${sekarang.month.toString().padLeft(2, '0')}-'
+          '${sekarang.day.toString().padLeft(2, '0')}';
+
+      final presensi = await Db.instance.riwayatPresensi(
+        _santri.id!,
+        dariTanggal: dariTanggal,
+        sampaiTanggal: sampaiTanggal,
+      );
 
       if (!mounted) return;
 
@@ -49,7 +74,9 @@ class _SantriDetailScreenState
               (s) => s.id == _santri.id,
           orElse: () => _santri,
         );
+
         _hafalan = hafalan;
+        _presensi = presensi;
         _memuat = false;
         _error = null;
       });
@@ -57,7 +84,7 @@ class _SantriDetailScreenState
       if (!mounted) return;
 
       setState(() {
-        _error = 'Gagal memuat riwayat hafalan.';
+        _error = 'Gagal memuat riwayat santri.';
         _memuat = false;
       });
     }
@@ -65,6 +92,7 @@ class _SantriDetailScreenState
 
   Future<void> _buka(Widget halaman) async {
     await buka(context, halaman);
+
     if (mounted) {
       await _muat();
     }
@@ -77,7 +105,7 @@ class _SantriDetailScreenState
       'Seluruh presensi dan hafalan ${_santri.nama} ikut terhapus.',
     );
 
-    if (!ya) return;
+    if (!ya || !mounted) return;
 
     await Db.instance.hapusSantri(_santri.id!);
 
@@ -86,9 +114,11 @@ class _SantriDetailScreenState
     }
   }
 
-  // MENYESUAIKAN NOMOR WHATSAPP INDONESIA
   String _formatNomorWa(String nomor) {
-    String hasil = nomor.replaceAll(RegExp(r'[^0-9]'), '');
+    String hasil = nomor.replaceAll(
+      RegExp(r'[^0-9]'),
+      '',
+    );
 
     if (hasil.startsWith('0')) {
       hasil = '62${hasil.substring(1)}';
@@ -99,7 +129,6 @@ class _SantriDetailScreenState
     return hasil;
   }
 
-  // MENGIRIM LAPORAN HAFALAN MELALUI WHATSAPP
   Future<void> _kirimLaporanWa() async {
     if (_mengirimWa) return;
 
@@ -116,49 +145,93 @@ class _SantriDetailScreenState
 
     try {
       final sekarang = DateTime.now();
-      final batas = sekarang.subtract(const Duration(days: 15));
+      final batas = sekarang.subtract(
+        const Duration(days: 15),
+      );
 
-      final semuaHafalan = _hafalan ?? [];
-
-      final laporan = semuaHafalan.where((h) {
+      final laporanHafalan = (_hafalan ?? []).where((h) {
         final tanggal = DateTime.tryParse(h.tanggalSetor);
+
         return tanggal != null &&
             !tanggal.isBefore(batas) &&
             !tanggal.isAfter(sekarang);
       }).toList();
 
+      final jumlahHadir = _presensi
+          .where((p) => p['status'] == 'Hadir')
+          .length;
+
+      final jumlahIzin = _presensi
+          .where((p) => p['status'] == 'Izin')
+          .length;
+
+      final jumlahSakit = _presensi
+          .where((p) => p['status'] == 'Sakit')
+          .length;
+
+      final jumlahAlfa = _presensi
+          .where((p) => p['status'] == 'Alfa')
+          .length;
+
       final buffer = StringBuffer();
 
-      buffer.writeln('Assalamu’alaikum warahmatullahi wabarakatuh.');
+      buffer.writeln(
+        'Assalamu’alaikum warahmatullahi wabarakatuh.',
+      );
       buffer.writeln();
-      buffer.writeln('Yth. Orang Tua/Wali dari ${_santri.nama},');
+
+      buffer.writeln(
+        'Yth. Orang Tua/Wali dari ${_santri.nama},',
+      );
       buffer.writeln();
-      buffer.writeln('Berikut laporan perkembangan hafalan santri:');
+
+      buffer.writeln(
+        'Berikut laporan perkembangan santri SIMAHFAL Al-Ma’arif.',
+      );
       buffer.writeln();
+
+      buffer.writeln('IDENTITAS SANTRI');
       buffer.writeln('Nama: ${_santri.nama}');
       buffer.writeln('NIS: ${_santri.nis}');
       buffer.writeln('Kelas: ${_santri.kelas}');
       buffer.writeln('Periode: 15 hari terakhir');
-      buffer.writeln('Jumlah setoran: ${laporan.length} kali');
       buffer.writeln();
 
-      if (laporan.isEmpty) {
+      buffer.writeln('REKAP PRESENSI');
+      buffer.writeln('Hadir: $jumlahHadir kali');
+      buffer.writeln('Izin: $jumlahIzin kali');
+      buffer.writeln('Sakit: $jumlahSakit kali');
+      buffer.writeln('Alfa: $jumlahAlfa kali');
+      buffer.writeln(
+        'Total tercatat: ${_presensi.length} hari',
+      );
+      buffer.writeln();
+
+      buffer.writeln('REKAP HAFALAN');
+      buffer.writeln(
+        'Jumlah setoran: ${laporanHafalan.length} kali',
+      );
+      buffer.writeln();
+
+      if (laporanHafalan.isEmpty) {
         buffer.writeln(
           'Belum terdapat catatan setoran hafalan dalam periode ini.',
         );
       } else {
         buffer.writeln('Rincian hafalan:');
 
-        for (var i = 0; i < laporan.length; i++) {
-          final h = laporan[i];
+        for (var i = 0; i < laporanHafalan.length; i++) {
+          final h = laporanHafalan[i];
 
           buffer.writeln(
             '${i + 1}. ${h.surah}, ayat '
                 '${h.ayatAwal}-${h.ayatAkhir}',
           );
+
           buffer.writeln(
             '   Tanggal: ${tanggalIndoIso(h.tanggalSetor)}',
           );
+
           buffer.writeln('   Jenis: ${h.jenis}');
 
           if (h.catatan.trim().isNotEmpty) {
@@ -168,8 +241,13 @@ class _SantriDetailScreenState
       }
 
       buffer.writeln();
-      buffer.writeln('Terima kasih atas perhatian dan dukungannya.');
-      buffer.writeln('Wassalamu’alaikum warahmatullahi wabarakatuh.');
+      buffer.writeln(
+        'Terima kasih atas perhatian dan dukungannya dalam mendampingi pendidikan santri.',
+      );
+      buffer.writeln();
+      buffer.writeln(
+        'Wassalamu’alaikum warahmatullahi wabarakatuh.',
+      );
       buffer.writeln();
       buffer.writeln('SIMAHFAL Al-Ma’arif');
 
@@ -191,7 +269,7 @@ class _SantriDetailScreenState
       }
     } catch (e) {
       if (!mounted) return;
-      pesan(context, 'Gagal membuka WhatsApp.');
+      pesan(context, 'Gagal menyiapkan laporan WhatsApp.');
     } finally {
       if (mounted) {
         setState(() {
@@ -235,7 +313,6 @@ class _SantriDetailScreenState
             ),
           ),
 
-          // TOMBOL TAMBAH SETORAN
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: SizedBox(
@@ -252,7 +329,6 @@ class _SantriDetailScreenState
 
           const SizedBox(height: 8),
 
-          // TOMBOL WHATSAPP
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: SizedBox(
@@ -262,7 +338,7 @@ class _SantriDetailScreenState
                 label: Text(
                   _mengirimWa
                       ? 'Membuka WhatsApp...'
-                      : 'Kirim Laporan Hafalan via WhatsApp',
+                      : 'Kirim Laporan Presensi & Hafalan',
                 ),
                 onPressed:
                 _mengirimWa ? null : _kirimLaporanWa,

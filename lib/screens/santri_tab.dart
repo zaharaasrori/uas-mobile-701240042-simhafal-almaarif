@@ -8,6 +8,7 @@ import '../providers/santri_provider.dart';
 import 'common.dart';
 import 'santri_detail_screen.dart';
 import 'santri_form_screen.dart';
+import 'rekap_massal_screen.dart';
 
 class SantriTab extends StatefulWidget {
   const SantriTab({super.key});
@@ -116,6 +117,13 @@ class _SantriTabState extends State<SantriTab> {
     }
   }
 
+  Future<void> _bukaRekapMassal() async {
+    await buka(
+      context,
+      const RekapMassalScreen(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<SantriProvider>();
@@ -143,6 +151,7 @@ class _SantriTabState extends State<SantriTab> {
                 onChanged: (_) => _muatData(),
               ),
               const SizedBox(height: 12),
+
               DropdownButtonFormField<String?>(
                 initialValue: _kelasDipilih,
                 decoration: const InputDecoration(
@@ -168,6 +177,7 @@ class _SantriTabState extends State<SantriTab> {
                 },
               ),
               const SizedBox(height: 12),
+
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -176,9 +186,23 @@ class _SantriTabState extends State<SantriTab> {
                   label: const Text('Tambah Santri'),
                 ),
               ),
+
+              const SizedBox(height: 8),
+
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _bukaRekapMassal,
+                  icon: const Icon(Icons.send),
+                  label: const Text(
+                    'Kirim Semua Rekap (15 Hari)',
+                  ),
+                ),
+              ),
             ],
           ),
         ),
+
         Expanded(
           child: _isiDaftar(provider, santri),
         ),

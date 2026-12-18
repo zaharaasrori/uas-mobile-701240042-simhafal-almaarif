@@ -252,6 +252,28 @@ class Db {
     );
   }
 
+  // RIWAYAT PRESENSI PER SANTRI
+  Future<List<Map<String, Object?>>> riwayatPresensi(
+      int santriId, {
+        required String dariTanggal,
+        required String sampaiTanggal,
+      }) async {
+    return (await db).query(
+      'presensi',
+      where: '''
+        santri_id = ?
+        AND tanggal >= ?
+        AND tanggal <= ?
+      ''',
+      whereArgs: [
+        santriId,
+        dariTanggal,
+        sampaiTanggal,
+      ],
+      orderBy: 'tanggal DESC',
+    );
+  }
+
   // RIWAYAT HAFALAN
   Future<List<Hafalan>> riwayatHafalan(int santriId) async {
     final rows = await (await db).rawQuery(
