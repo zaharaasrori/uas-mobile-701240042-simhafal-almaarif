@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../data/db.dart';
 import '../data/models.dart';
-import '../utils.dart';
 import 'common.dart';
+import 'tugas_form_screen.dart';
 
 class TugasTab extends StatefulWidget {
   const TugasTab({super.key});
@@ -15,7 +15,6 @@ class TugasTab extends StatefulWidget {
 
 class _TugasTabState extends State<TugasTab> {
   List<TugasRumah> _tugas = [];
-  List<Santri> _santri = [];
 
   bool _memuat = true;
   String? _error;
@@ -26,6 +25,7 @@ class _TugasTabState extends State<TugasTab> {
     _muatData();
   }
 
+  // MEMUAT DATA TUGAS
   Future<void> _muatData() async {
     setState(() {
       _memuat = true;
@@ -33,14 +33,12 @@ class _TugasTabState extends State<TugasTab> {
     });
 
     try {
-      final santri = await Db.instance.daftarSantri();
-      final tugas = await Db.instance.daftarTugasRumah();
+      final data = await Db.instance.daftarTugasRumah();
 
       if (!mounted) return;
 
       setState(() {
-        _santri = santri;
-        _tugas = tugas;
+        _tugas = data;
         _memuat = false;
       });
     } catch (e) {
@@ -53,50 +51,33 @@ class _TugasTabState extends State<TugasTab> {
     }
   }
 
-  Future<void> _tambahTugas() async {
-    if (_santri.isEmpty) {
-      pesan(context, 'Tambahkan data santri terlebih dahulu.');
-      return;
-    }
-
-    final form = await showDialog<_FormTugas>(
-      context: context,
-      builder: (context) => _DialogTugas(santri: _santri),
+  // MEMBUKA FORM TAMBAH DAN EDIT
+  Future<void> _bukaForm({TugasRumah? tugas}) async {
+    final hasil = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => TugasFormScreen(tugas: tugas),
+      ),
     );
 
-    if (form == null) return;
-
-    try {
-      final tugas = TugasRumah(
-        santriId: form.santriId,
-        instruksi: form.instruksi,
-        surahTarget: form.surah,
-        batasWaktu: isoDate(form.batasWaktu),
-        status: 'Belum',
-      );
-
-      await Db.instance.tambahTugasRumah(tugas);
-
-      if (!mounted) return;
-
-      pesan(context, 'Tugas berhasil ditambahkan.');
+    if (hasil == true && mounted) {
       _muatData();
-    } catch (e) {
-      if (!mounted) return;
-      pesan(context, 'Gagal menambahkan tugas.');
     }
   }
 
+  // MENGUBAH STATUS TUGAS
   Future<void> _ubahStatus(
       TugasRumah tugas,
       String status,
       ) async {
-    try {
-      await Db.instance.ubahStatusTugas(
-        tugas.id!,
-        status,
-      );
+    if (tugas.id == null) return;
 
+    try {
+      await Db.instance.ubahStatusTugas(tugas.id!, status);
+
+      if (!mounted) return;
+
+      pesan(context, 'Status tugas berhasil diubah.');
       _muatData();
     } catch (e) {
       if (!mounted) return;
@@ -104,7 +85,10 @@ class _TugasTabState extends State<TugasTab> {
     }
   }
 
+  // MENGHAPUS TUGAS
   Future<void> _hapusTugas(TugasRumah tugas) async {
+    if (tugas.id == null) return;
+
     final yakin = await konfirmasi(
       context,
       'Hapus Tugas',
@@ -135,17 +119,20 @@ class _TugasTabState extends State<TugasTab> {
           child: SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: _tambahTugas,
+              onPressed: () => _bukaForm(),
               icon: const Icon(Icons.add),
               label: const Text('Tambah Tugas'),
             ),
           ),
         ),
-        Expanded(child: _isiDaftar()),
+        Expanded(
+          child: _isiDaftar(),
+        ),
       ],
     );
   }
 
+  // TAMPILAN DAFTAR TUGAS
   Widget _isiDaftar() {
     if (_memuat) {
       return const Center(
@@ -170,7 +157,15 @@ class _TugasTabState extends State<TugasTab> {
     }
 
     if (_tugas.isEmpty) {
-      return const Kosong('Belum ada tugas rumah.');
+      return RefreshIndicator(
+        onRefresh: _muatData,
+        child: ListView(
+          children: const [
+            SizedBox(height: 120),
+            Kosong('Belum ada tugas rumah.'),
+          ],
+        ),
+      );
     }
 
     return RefreshIndicator(
@@ -181,9 +176,15 @@ class _TugasTabState extends State<TugasTab> {
         itemBuilder: (context, index) {
           final tugas = _tugas[index];
 
-          final namaSantri = tugas.namaSantri ?? '';
+          final namaSantri = tugas.namaSantri ?? 'Santri';
+          final kelas = tugas.kelas ?? '';
+
+          final statusAwal = statusTugas.contains(tugas.status)
+              ? tugas.status
+              : statusTugas.first;
 
           return Card(
+            margin: const EdgeInsets.only(bottom: 12),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
@@ -192,41 +193,69 @@ class _TugasTabState extends State<TugasTab> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          namaSantri.isEmpty
-                              ? 'Santri'
-                              : namaSantri,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              namaSantri,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium,
+                            ),
+                            if (kelas.isNotEmpty)
+                              Text(
+                                'Kelas $kelas',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall,
+                              ),
+                          ],
                         ),
                       ),
                       PopupMenuButton<String>(
                         onSelected: (pilihan) {
-                          if (pilihan == 'hapus') {
+                          if (pilihan == 'edit') {
+                            _bukaForm(tugas: tugas);
+                          } else if (pilihan == 'hapus') {
                             _hapusTugas(tugas);
                           }
                         },
                         itemBuilder: (context) => const [
                           PopupMenuItem(
+                            value: 'edit',
+                            child: Row(
+                              children: [
+                                Icon(Icons.edit_outlined),
+                                SizedBox(width: 8),
+                                Text('Edit tugas'),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
                             value: 'hapus',
-                            child: Text('Hapus tugas'),
+                            child: Row(
+                              children: [
+                                Icon(Icons.delete_outline),
+                                SizedBox(width: 8),
+                                Text('Hapus tugas'),
+                              ],
+                            ),
                           ),
                         ],
                       ),
                     ],
                   ),
+                  const Divider(),
                   Text(tugas.instruksi),
-                  if (tugas.surahTarget.isNotEmpty)
+                  if (tugas.surahTarget.isNotEmpty) ...[
+                    const SizedBox(height: 6),
                     Text('Target: ${tugas.surahTarget}'),
+                  ],
                   const SizedBox(height: 6),
-                  Text(
-                    'Batas waktu: '
-                        '${tanggalIndoIso(tugas.batasWaktu)}',
-                  ),
-                  const SizedBox(height: 10),
+                  Text('Batas waktu: ${tugas.batasWaktu}'),
+                  const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    initialValue: tugas.status,
+                    initialValue: statusAwal,
                     decoration: const InputDecoration(
                       labelText: 'Status tugas',
                     ),
@@ -248,156 +277,6 @@ class _TugasTabState extends State<TugasTab> {
           );
         },
       ),
-    );
-  }
-}
-
-class _FormTugas {
-  final int santriId;
-  final String instruksi;
-  final String surah;
-  final DateTime batasWaktu;
-
-  const _FormTugas({
-    required this.santriId,
-    required this.instruksi,
-    required this.surah,
-    required this.batasWaktu,
-  });
-}
-
-class _DialogTugas extends StatefulWidget {
-  final List<Santri> santri;
-
-  const _DialogTugas({
-    required this.santri,
-  });
-
-  @override
-  State<_DialogTugas> createState() => _DialogTugasState();
-}
-
-class _DialogTugasState extends State<_DialogTugas> {
-  final _form = GlobalKey<FormState>();
-  final _instruksi = TextEditingController();
-  final _surah = TextEditingController();
-
-  int? _santriId;
-
-  DateTime _batasWaktu = DateTime.now().add(
-    const Duration(days: 1),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    _santriId = widget.santri.first.id;
-  }
-
-  @override
-  void dispose() {
-    _instruksi.dispose();
-    _surah.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pilihTanggal() async {
-    final tanggal = await showDatePicker(
-      context: context,
-      initialDate: _batasWaktu,
-      firstDate: DateTime.now(),
-      lastDate: DateTime(2100),
-    );
-
-    if (tanggal != null) {
-      setState(() {
-        _batasWaktu = tanggal;
-      });
-    }
-  }
-
-  void _simpan() {
-    if (!_form.currentState!.validate() ||
-        _santriId == null) {
-      return;
-    }
-
-    Navigator.pop(
-      context,
-      _FormTugas(
-        santriId: _santriId!,
-        instruksi: _instruksi.text.trim(),
-        surah: _surah.text.trim(),
-        batasWaktu: _batasWaktu,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Tambah Tugas Rumah'),
-      content: SingleChildScrollView(
-        child: Form(
-          key: _form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<int>(
-                initialValue: _santriId,
-                decoration: const InputDecoration(
-                  labelText: 'Pilih Santri',
-                ),
-                items: widget.santri.map((santri) {
-                  return DropdownMenuItem(
-                    value: santri.id,
-                    child: Text(santri.nama),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _santriId = value;
-                  });
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _instruksi,
-                decoration: const InputDecoration(
-                  labelText: 'Instruksi Tugas',
-                ),
-                maxLines: 2,
-                validator: (value) =>
-                    wajib(value, 'Instruksi'),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _surah,
-                decoration: const InputDecoration(
-                  labelText: 'Surah Target',
-                  hintText: 'Contoh: Al-Baqarah',
-                ),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _pilihTanggal,
-                icon: const Icon(Icons.calendar_month),
-                label: Text(tanggalIndo(_batasWaktu)),
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
-        ),
-        FilledButton(
-          onPressed: _simpan,
-          child: const Text('Simpan'),
-        ),
-      ],
     );
   }
 }

@@ -311,4 +311,24 @@ class Db {
       whereArgs: [id],
     );
   }
+
+  // MENGUBAH DATA TUGAS RUMAH
+  Future<int> ubahTugasRumah(TugasRumah tugas) async {
+    if (tugas.id == null) {
+      throw ArgumentError('ID tugas tidak boleh kosong');
+    }
+
+    return (await db).update(
+      'tugas_rumah',
+      {
+        'santri_id': tugas.santriId,
+        'instruksi': tugas.instruksi,
+        'surah_target': tugas.surahTarget,
+        'batas_waktu': tugas.batasWaktu,
+        'status_tugas': tugas.status,
+      },
+      where: 'id = ?',
+      whereArgs: [tugas.id],
+    );
+  }
 }
