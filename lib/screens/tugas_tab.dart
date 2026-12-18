@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/db.dart';
 import '../data/models.dart';
@@ -15,9 +16,9 @@ class TugasTab extends StatefulWidget {
 
 class _TugasTabState extends State<TugasTab> {
   List<TugasRumah> _tugas = [];
-
   bool _memuat = true;
   String? _error;
+  final Set<int> _sedangMengirim = {};
 
   @override
   void initState() {
@@ -25,7 +26,6 @@ class _TugasTabState extends State<TugasTab> {
     _muatData();
   }
 
-  // MEMUAT DATA TUGAS
   Future<void> _muatData() async {
     setState(() {
       _memuat = true;
@@ -51,7 +51,6 @@ class _TugasTabState extends State<TugasTab> {
     }
   }
 
-  // MEMBUKA FORM TAMBAH DAN EDIT
   Future<void> _bukaForm({TugasRumah? tugas}) async {
     final hasil = await Navigator.push<bool>(
       context,
@@ -65,7 +64,6 @@ class _TugasTabState extends State<TugasTab> {
     }
   }
 
-  // MENGUBAH STATUS TUGAS
   Future<void> _ubahStatus(
       TugasRumah tugas,
       String status,
@@ -85,7 +83,6 @@ class _TugasTabState extends State<TugasTab> {
     }
   }
 
-  // MENGHAPUS TUGAS
   Future<void> _hapusTugas(TugasRumah tugas) async {
     if (tugas.id == null) return;
 
@@ -110,6 +107,108 @@ class _TugasTabState extends State<TugasTab> {
     }
   }
 
+  // MENGIRIM TUGAS KEPADA ORANG TUA MELALUI WHATSAPP
+  Future<void> _kirimTugasKeOrtu(TugasRumah tugas) async {
+    final id = tugas.id ?? tugas.santriId;
+
+    if (_sedangMengirim.contains(id)) return;
+
+    setState(() {
+      _sedangMengirim.add(id);
+    });
+
+    try {
+      // Mengambil data santri berdasarkan ID tugas.
+      final daftarSantri = await Db.instance.daftarSantri();
+
+      Santri? santri;
+
+      for (final item in daftarSantri) {
+        if (item.id == tugas.santriId) {
+          santri = item;
+          break;
+        }
+      }
+
+      if (!mounted) return;
+
+      if (santri == null) {
+        pesan(context, 'Data santri tidak ditemukan.');
+        return;
+      }
+
+      // Mengambil nomor WhatsApp orang tua.
+      String nomor = santri.noWaOrtu.replaceAll(RegExp(r'[^0-9]'), '');
+
+      if (nomor.startsWith('0')) {
+        nomor = '62${nomor.substring(1)}';
+      } else if (nomor.startsWith('8')) {
+        nomor = '62$nomor';
+      }
+
+      if (nomor.isEmpty) {
+        pesan(context, 'Nomor WhatsApp orang tua belum tersedia.');
+        return;
+      }
+
+      final nama = santri.nama;
+      final kelas = santri.kelas;
+
+      final pesanWa = '''
+Assalamu'alaikum warahmatullahi wabarakatuh.
+
+Yth. Bapak/Ibu Orang Tua/Wali dari $nama.
+
+Kami dari Pondok Pesantren Al-Ma'arif ingin menyampaikan tugas pendampingan hafalan selama santri berada di rumah/liburan.
+
+Nama Santri: $nama
+Kelas: $kelas
+
+TUGAS PENDAMPINGAN:
+${tugas.instruksi}
+
+${tugas.surahTarget.isNotEmpty ? 'Target Hafalan: ${tugas.surahTarget}\n' : ''}Batas Waktu: ${tugas.batasWaktu}
+
+Mohon bantuan Bapak/Ibu untuk:
+1. Mendampingi dan mengawasi kegiatan hafalan.
+2. Mengingatkan santri agar rutin murojaah.
+3. Memastikan tugas dilaksanakan sesuai target.
+
+Terima kasih atas perhatian dan kerja sama Bapak/Ibu.
+
+Wassalamu'alaikum warahmatullahi wabarakatuh.
+
+SIMAHFAL - Pondok Pesantren Al-Ma'arif
+''';
+
+      final url = Uri.https(
+        'wa.me',
+        '/$nomor',
+        {'text': pesanWa},
+      );
+
+      final berhasil = await launchUrl(
+        url,
+        mode: LaunchMode.externalApplication,
+      );
+
+      if (!mounted) return;
+
+      if (!berhasil) {
+        pesan(context, 'WhatsApp tidak dapat dibuka.');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      pesan(context, 'Gagal menyiapkan pesan WhatsApp.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _sedangMengirim.remove(id);
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -125,19 +224,14 @@ class _TugasTabState extends State<TugasTab> {
             ),
           ),
         ),
-        Expanded(
-          child: _isiDaftar(),
-        ),
+        Expanded(child: _isiDaftar()),
       ],
     );
   }
 
-  // TAMPILAN DAFTAR TUGAS
   Widget _isiDaftar() {
     if (_memuat) {
-      return const Center(
-        child: CircularProgressIndicator(),
-      );
+      return const Center(child: CircularProgressIndicator());
     }
 
     if (_error != null) {
@@ -183,6 +277,9 @@ class _TugasTabState extends State<TugasTab> {
               ? tugas.status
               : statusTugas.first;
 
+          final id = tugas.id ?? tugas.santriId;
+          final sedangMengirim = _sedangMengirim.contains(id);
+
           return Card(
             margin: const EdgeInsets.only(bottom: 12),
             child: Padding(
@@ -198,16 +295,12 @@ class _TugasTabState extends State<TugasTab> {
                           children: [
                             Text(
                               namaSantri,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium,
+                              style: Theme.of(context).textTheme.titleMedium,
                             ),
                             if (kelas.isNotEmpty)
                               Text(
                                 'Kelas $kelas',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall,
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
                           ],
                         ),
@@ -270,6 +363,32 @@ class _TugasTabState extends State<TugasTab> {
                         _ubahStatus(tugas, status);
                       }
                     },
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: sedangMengirim
+                          ? null
+                          : () => _kirimTugasKeOrtu(tugas),
+                      icon: sedangMengirim
+                          ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                        ),
+                      )
+                          : const Icon(Icons.chat),
+                      label: Text(
+                        sedangMengirim
+                            ? 'Menyiapkan pesan...'
+                            : 'Kirim Tugas ke Orang Tua',
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF168B52),
+                      ),
+                    ),
                   ),
                 ],
               ),
