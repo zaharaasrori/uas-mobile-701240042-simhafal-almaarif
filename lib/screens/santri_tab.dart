@@ -1,8 +1,10 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../data/db.dart';
 import '../data/models.dart';
+import '../providers/santri_provider.dart';
 import 'common.dart';
 import 'santri_form_screen.dart';
 
@@ -18,15 +20,14 @@ class _SantriTabState extends State<SantriTab> {
 
   List<String> _kelas = [];
   String? _kelasDipilih;
-  List<Santri> _santri = [];
-
-  bool _memuat = true;
-  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _muatData();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _muatData();
+    });
   }
 
   @override
@@ -36,43 +37,35 @@ class _SantriTabState extends State<SantriTab> {
   }
 
   Future<void> _muatData() async {
-    setState(() {
-      _memuat = true;
-      _error = null;
-    });
-
     try {
       final kelas = await Db.instance.daftarKelas();
-      final data = await Db.instance.daftarSantri(
-        cari: _cari.text.trim(),
-        kelas: _kelasDipilih,
-      );
 
       if (!mounted) return;
 
       setState(() {
         _kelas = kelas;
-        _santri = data;
-        _memuat = false;
+
+        if (_kelasDipilih != null &&
+            !_kelas.contains(_kelasDipilih)) {
+          _kelasDipilih = null;
+        }
       });
+
+      await context.read<SantriProvider>().muatSantri(
+        cari: _cari.text.trim(),
+        kelas: _kelasDipilih,
+      );
     } catch (e) {
       if (!mounted) return;
-
-      setState(() {
-        _error = 'Gagal memuat data santri.';
-        _memuat = false;
-      });
+      pesan(context, 'Gagal memuat data santri.');
     }
   }
 
   Future<void> _tambahSantri() async {
-    await buka(
-      context,
-      const SantriFormScreen(),
-    );
+    await buka(context, const SantriFormScreen());
 
     if (mounted) {
-      _muatData();
+      await _muatData();
     }
   }
 
@@ -83,7 +76,7 @@ class _SantriTabState extends State<SantriTab> {
     );
 
     if (mounted) {
-      _muatData();
+      await _muatData();
     }
   }
 
@@ -97,12 +90,13 @@ class _SantriTabState extends State<SantriTab> {
     if (!yakin || !mounted) return;
 
     try {
-      await Db.instance.hapusSantri(santri.id!);
+      await context.read<SantriProvider>().hapusSantri(
+        santri.id!,
+      );
 
       if (!mounted) return;
 
       pesan(context, 'Data santri berhasil dihapus');
-      _muatData();
     } catch (e) {
       if (!mounted) return;
 
@@ -112,6 +106,9 @@ class _SantriTabState extends State<SantriTab> {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<SantriProvider>();
+    final santri = provider.daftarSantri;
+
     return Column(
       children: [
         Padding(
@@ -133,19 +130,21 @@ class _SantriTabState extends State<SantriTab> {
                 ),
                 onChanged: (_) => _muatData(),
               ),
+
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
+
+              DropdownButtonFormField<String?>(
                 initialValue: _kelasDipilih,
                 decoration: const InputDecoration(
                   labelText: 'Filter kelas',
                 ),
                 items: [
-                  const DropdownMenuItem<String>(
+                  const DropdownMenuItem<String?>(
                     value: null,
                     child: Text('Semua kelas'),
                   ),
                   ..._kelas.map(
-                        (kelas) => DropdownMenuItem<String>(
+                        (kelas) => DropdownMenuItem<String?>(
                       value: kelas,
                       child: Text(kelas),
                     ),
@@ -158,7 +157,9 @@ class _SantriTabState extends State<SantriTab> {
                   _muatData();
                 },
               ),
+
               const SizedBox(height: 12),
+
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -170,26 +171,30 @@ class _SantriTabState extends State<SantriTab> {
             ],
           ),
         ),
+
         Expanded(
-          child: _isiDaftar(),
+          child: _isiDaftar(provider, santri),
         ),
       ],
     );
   }
 
-  Widget _isiDaftar() {
-    if (_memuat) {
+  Widget _isiDaftar(
+      SantriProvider provider,
+      List<Santri> santri,
+      ) {
+    if (provider.memuat) {
       return const Center(
         child: CircularProgressIndicator(),
       );
     }
 
-    if (_error != null) {
+    if (provider.error != null) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(_error!),
+            const Text('Gagal memuat data santri.'),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: _muatData,
@@ -200,7 +205,7 @@ class _SantriTabState extends State<SantriTab> {
       );
     }
 
-    if (_santri.isEmpty) {
+    if (santri.isEmpty) {
       return const Kosong('Belum ada data santri.');
     }
 
@@ -208,30 +213,30 @@ class _SantriTabState extends State<SantriTab> {
       onRefresh: _muatData,
       child: ListView.builder(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        itemCount: _santri.length,
+        itemCount: santri.length,
         itemBuilder: (context, index) {
-          final santri = _santri[index];
+          final data = santri[index];
 
           return Card(
             child: ListTile(
               leading: CircleAvatar(
                 child: Text(
-                  santri.nama.isNotEmpty
-                      ? santri.nama[0].toUpperCase()
+                  data.nama.isNotEmpty
+                      ? data.nama[0].toUpperCase()
                       : '?',
                 ),
               ),
-              title: Text(santri.nama),
+              title: Text(data.nama),
               subtitle: Text(
-                'NIS: ${santri.nis}\nKelas: ${santri.kelas}',
+                'NIS: ${data.nis}\nKelas: ${data.kelas}',
               ),
               isThreeLine: true,
               trailing: PopupMenuButton<String>(
                 onSelected: (pilihan) {
                   if (pilihan == 'edit') {
-                    _ubahSantri(santri);
+                    _ubahSantri(data);
                   } else if (pilihan == 'hapus') {
-                    _hapusSantri(santri);
+                    _hapusSantri(data);
                   }
                 },
                 itemBuilder: (context) => const [

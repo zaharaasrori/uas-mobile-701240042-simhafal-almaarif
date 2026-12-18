@@ -1,8 +1,9 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../data/db.dart';
 import '../data/models.dart';
+import '../providers/santri_provider.dart';
 import '../utils.dart';
 import 'common.dart';
 
@@ -15,7 +16,8 @@ class SantriFormScreen extends StatefulWidget {
   });
 
   @override
-  State<SantriFormScreen> createState() => _SantriFormScreenState();
+  State<SantriFormScreen> createState() =>
+      _SantriFormScreenState();
 }
 
 class _SantriFormScreenState extends State<SantriFormScreen> {
@@ -61,7 +63,9 @@ class _SantriFormScreenState extends State<SantriFormScreen> {
       return;
     }
 
-    setState(() => _proses = true);
+    setState(() {
+      _proses = true;
+    });
 
     final santri = Santri(
       id: widget.santri?.id,
@@ -74,10 +78,12 @@ class _SantriFormScreenState extends State<SantriFormScreen> {
     );
 
     try {
+      final provider = context.read<SantriProvider>();
+
       if (_modeEdit) {
-        await Db.instance.ubahSantri(santri);
+        await provider.ubahSantri(santri);
       } else {
-        await Db.instance.tambahSantri(santri);
+        await provider.tambahSantri(santri);
       }
 
       if (!mounted) return;
@@ -93,9 +99,14 @@ class _SantriFormScreenState extends State<SantriFormScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      setState(() => _proses = false);
+      setState(() {
+        _proses = false;
+      });
 
-      pesan(context, 'Gagal menyimpan data. Periksa NIS dan coba lagi.');
+      pesan(
+        context,
+        'Gagal menyimpan data. Periksa NIS dan coba lagi.',
+      );
     }
   }
 
@@ -103,7 +114,9 @@ class _SantriFormScreenState extends State<SantriFormScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_modeEdit ? 'Edit Santri' : 'Tambah Santri'),
+        title: Text(
+          _modeEdit ? 'Edit Santri' : 'Tambah Santri',
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -120,7 +133,9 @@ class _SantriFormScreenState extends State<SantriFormScreen> {
                 ),
                 validator: (v) => wajib(v, 'NIS'),
               ),
+
               const SizedBox(height: 14),
+
               TextFormField(
                 controller: _nama,
                 decoration: const InputDecoration(
@@ -129,7 +144,9 @@ class _SantriFormScreenState extends State<SantriFormScreen> {
                 ),
                 validator: (v) => wajib(v, 'Nama santri'),
               ),
+
               const SizedBox(height: 14),
+
               TextFormField(
                 controller: _kelas,
                 decoration: const InputDecoration(
@@ -138,7 +155,9 @@ class _SantriFormScreenState extends State<SantriFormScreen> {
                 ),
                 validator: (v) => wajib(v, 'Kelas'),
               ),
+
               const SizedBox(height: 14),
+
               TextFormField(
                 controller: _wa,
                 keyboardType: TextInputType.phone,
@@ -149,7 +168,9 @@ class _SantriFormScreenState extends State<SantriFormScreen> {
                 ),
                 validator: validasiWa,
               ),
+
               const SizedBox(height: 14),
+
               TextFormField(
                 controller: _alamat,
                 maxLines: 3,
@@ -160,7 +181,9 @@ class _SantriFormScreenState extends State<SantriFormScreen> {
                 ),
                 validator: (v) => wajib(v, 'Alamat'),
               ),
+
               const SizedBox(height: 24),
+
               FilledButton.icon(
                 onPressed: _proses ? null : _simpan,
                 icon: _proses
