@@ -14,134 +14,124 @@ class PresensiTab extends StatefulWidget {
 }
 
 class _PresensiTabState extends State<PresensiTab> {
-  DateTime _tanggal = DateTime.now();
+  DateTime _hari = DateTime.now();
+
+  List<String> _semuaKelas = [];
+  String? _kelas;
 
   List<Santri> _santri = [];
-  final Map<int, String> _status = {};
+  Map<int, String> _status = {};
 
   bool _memuat = true;
-  bool _menyimpan = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _muatSantri();
+    _muat();
   }
 
-  Future<void> _muatSantri() async {
+  Future<void> _muat() async {
     setState(() {
       _memuat = true;
       _error = null;
     });
 
     try {
-      final data = await Db.instance.daftarSantri();
+      final kelas = await Db.instance.daftarKelas();
+      final santri = await Db.instance.daftarSantri(
+        kelas: _kelas,
+      );
+      final rows = await Db.instance.daftarPresensi(
+        isoDate(_hari),
+      );
+
+      final idSantri = santri.map((s) => s.id).toSet();
+
+      final statusTersimpan = <int, String>{
+        for (final row in rows)
+          if (idSantri.contains(row['santri_id'] as int))
+            row['santri_id'] as int: row['status'] as String,
+      };
 
       if (!mounted) return;
 
       setState(() {
-        _santri = data;
-        _status.clear();
-
-        for (final santri in data) {
-          if (santri.id != null) {
-            _status[santri.id!] = 'Hadir';
-          }
-        }
-
+        _semuaKelas = kelas;
+        _santri = santri;
+        _status = statusTersimpan;
         _memuat = false;
       });
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
-        _error = 'Gagal memuat data santri.';
+        _error = e.toString();
         _memuat = false;
       });
     }
   }
 
   Future<void> _pilihTanggal() async {
-    final hasil = await showDatePicker(
+    final tanggal = await showDatePicker(
       context: context,
-      initialDate: _tanggal,
+      initialDate: _hari,
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
     );
 
-    if (hasil != null) {
-      setState(() {
-        _tanggal = hasil;
-      });
-    }
+    if (tanggal == null) return;
+
+    setState(() {
+      _hari = tanggal;
+    });
+
+    await _muat();
   }
 
-  Future<void> _simpanPresensi() async {
-    if (_menyimpan) return;
-
+  Future<void> _simpan() async {
     if (_santri.isEmpty) {
       pesan(context, 'Belum ada data santri.');
       return;
     }
 
-    setState(() => _menyimpan = true);
+    if (_status.isEmpty) {
+      pesan(context, 'Pilih status presensi terlebih dahulu.');
+      return;
+    }
 
     try {
       for (final santri in _santri) {
-        if (santri.id == null) continue;
+        final status = _status[santri.id];
 
-        await Db.instance.simpanPresensi(
-          santri.id!,
-          isoDate(_tanggal),
-          _status[santri.id!] ?? 'Hadir',
-        );
+        if (status != null) {
+          await Db.instance.simpanPresensi(
+            santri.id!,
+            isoDate(_hari),
+            status,
+          );
+        }
       }
 
       if (!mounted) return;
 
-      setState(() => _menyimpan = false);
       pesan(context, 'Presensi berhasil disimpan.');
     } catch (e) {
       if (!mounted) return;
-
-      setState(() => _menyimpan = false);
-      pesan(context, 'Gagal menyimpan presensi.');
+      pesan(context, 'Gagal menyimpan presensi: $e');
     }
+  }
+
+  void _isiSemuaHadir() {
+    setState(() {
+      for (final santri in _santri) {
+        _status[santri.id!] = 'Hadir';
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: OutlinedButton.icon(
-            onPressed: _pilihTanggal,
-            icon: const Icon(Icons.calendar_month),
-            label: Text(tanggalIndo(_tanggal)),
-          ),
-        ),
-        Expanded(child: _isiDaftar()),
-        if (!_memuat && _error == null)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _menyimpan ? null : _simpanPresensi,
-                icon: const Icon(Icons.save),
-                label: Text(
-                  _menyimpan ? 'Menyimpan...' : 'Simpan Presensi',
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _isiDaftar() {
     if (_memuat) {
       return const Center(
         child: CircularProgressIndicator(),
@@ -153,10 +143,10 @@ class _PresensiTabState extends State<PresensiTab> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(_error!),
+            const Text('Gagal memuat data presensi.'),
             const SizedBox(height: 12),
             FilledButton(
-              onPressed: _muatSantri,
+              onPressed: _muat,
               child: const Text('Coba Lagi'),
             ),
           ],
@@ -164,53 +154,139 @@ class _PresensiTabState extends State<PresensiTab> {
       );
     }
 
-    if (_santri.isEmpty) {
-      return const Kosong('Belum ada data santri.');
+    if (_semuaKelas.isEmpty) {
+      return const Kosong(
+        'Belum ada data santri. Tambahkan santri terlebih dahulu.',
+      );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      itemCount: _santri.length,
-      itemBuilder: (context, index) {
-        final santri = _santri[index];
-        final id = santri.id!;
-
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  santri.nama,
-                  style: Theme.of(context).textTheme.titleMedium,
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _pilihTanggal,
+                icon: const Icon(Icons.calendar_month),
+                label: Text(
+                  'Tanggal: ${tanggalIndo(_hari)}',
                 ),
-                Text('NIS: ${santri.nis} | Kelas: ${santri.kelas}'),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: _status[id] ?? 'Hadir',
-                  decoration: const InputDecoration(
-                    labelText: 'Status Kehadiran',
+              ),
+              const SizedBox(height: 12),
+
+              DropdownButtonFormField<String?>(
+                initialValue: _kelas,
+                decoration: const InputDecoration(
+                  labelText: 'Filter Kelas',
+                ),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('Semua Kelas'),
                   ),
-                  items: statusPresensi.map((status) {
-                    return DropdownMenuItem(
-                      value: status,
-                      child: Text(status),
-                    );
-                  }).toList(),
-                  onChanged: (value) {
-                    if (value == null) return;
+                  ..._semuaKelas.map(
+                        (kelas) => DropdownMenuItem<String?>(
+                      value: kelas,
+                      child: Text('Kelas $kelas'),
+                    ),
+                  ),
+                ],
+                onChanged: (value) {
+                  setState(() {
+                    _kelas = value;
+                  });
+                  _muat();
+                },
+              ),
 
-                    setState(() {
-                      _status[id] = value;
-                    });
-                  },
+              const SizedBox(height: 8),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Jumlah santri: ${_santri.length}',
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: _isiSemuaHadir,
+                    icon: const Icon(Icons.done_all),
+                    label: const Text('Isi Semua Hadir'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+
+        Expanded(
+          child: _santri.isEmpty
+              ? const Kosong('Belum ada santri di kelas ini.')
+              : ListView.builder(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 12,
+            ),
+            itemCount: _santri.length,
+            itemBuilder: (context, index) {
+              final santri = _santri[index];
+
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment:
+                    CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        santri.nama,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'NIS: ${santri.nis} | Kelas: ${santri.kelas}',
+                      ),
+                      const SizedBox(height: 10),
+
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final status in statusPresensi)
+                            ChoiceChip(
+                              label: Text(status),
+                              selected:
+                              _status[santri.id] == status,
+                              onSelected: (_) {
+                                setState(() {
+                                  _status[santri.id!] = status;
+                                });
+                              },
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ],
+              );
+            },
+          ),
+        ),
+
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _santri.isEmpty ? null : _simpan,
+              icon: const Icon(Icons.save),
+              label: const Text('Simpan Presensi'),
             ),
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 }
