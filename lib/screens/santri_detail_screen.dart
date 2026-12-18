@@ -1,11 +1,14 @@
 
 import 'package:flutter/material.dart';
 
+import '../data/db.dart';
 import '../data/models.dart';
-import 'santri_form_screen.dart';
+import '../utils.dart';
 import 'common.dart';
+import 'hafalan_form_screen.dart';
+import 'santri_form_screen.dart';
 
-class SantriDetailScreen extends StatelessWidget {
+class SantriDetailScreen extends StatefulWidget {
   final Santri santri;
 
   const SantriDetailScreen({
@@ -14,122 +17,221 @@ class SantriDetailScreen extends StatelessWidget {
   });
 
   @override
+  State<SantriDetailScreen> createState() =>
+      _SantriDetailScreenState();
+}
+
+class _SantriDetailScreenState
+    extends State<SantriDetailScreen> {
+  late Santri _santri = widget.santri;
+  List<Hafalan>? _hafalan;
+  bool _memuat = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+  }
+
+  Future<void> _muat() async {
+    try {
+      final semua = await Db.instance.daftarSantri();
+      final hafalan =
+      await Db.instance.riwayatHafalan(_santri.id!);
+
+      if (!mounted) return;
+
+      setState(() {
+        _santri = semua.firstWhere(
+              (s) => s.id == _santri.id,
+          orElse: () => _santri,
+        );
+        _hafalan = hafalan;
+        _memuat = false;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _error = 'Gagal memuat riwayat hafalan.';
+        _memuat = false;
+      });
+    }
+  }
+
+  Future<void> _buka(Widget halaman) async {
+    await buka(context, halaman);
+    if (mounted) {
+      await _muat();
+    }
+  }
+
+  Future<void> _hapus() async {
+    final ya = await konfirmasi(
+      context,
+      'Hapus santri?',
+      'Seluruh presensi dan hafalan ${_santri.nama} ikut terhapus.',
+    );
+
+    if (!ya) return;
+
+    await Db.instance.hapusSantri(_santri.id!);
+
+    if (mounted) {
+      Navigator.pop(context);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Detail Santri'),
+        title: Text(_santri.nama),
         actions: [
           IconButton(
-            tooltip: 'Edit santri',
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: () async {
-              await buka(
-                context,
-                SantriFormScreen(santri: santri),
-              );
-            },
+            tooltip: 'Edit',
+            icon: const Icon(Icons.edit),
+            onPressed: () => _buka(
+              SantriFormScreen(santri: _santri),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Hapus',
+            icon: const Icon(Icons.delete),
+            onPressed: _hapus,
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+      body: Column(
         children: [
-          Center(
-            child: CircleAvatar(
-              radius: 48,
-              child: Text(
-                santri.nama.isNotEmpty
-                    ? santri.nama[0].toUpperCase()
-                    : '?',
-                style: const TextStyle(fontSize: 32),
+          Card(
+            margin: const EdgeInsets.all(12),
+            child: ListTile(
+              title: Text(
+                'NIS ${_santri.nis} • Kelas ${_santri.kelas}',
+              ),
+              subtitle: Text(
+                'WA Ortu: ${_santri.noWaOrtu}\n${_santri.alamat}',
               ),
             ),
           ),
-          const SizedBox(height: 20),
-          Center(
-            child: Text(
-              santri.nama,
-              style: Theme.of(context).textTheme.headlineSmall,
-              textAlign: TextAlign.center,
+
+          // Tombol Setoran Hafalan
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                icon: const Icon(Icons.menu_book),
+                label: const Text('Tambah Setoran Hafalan'),
+                onPressed: () => _buka(
+                  HafalanFormScreen(santri: _santri),
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 8),
-          Center(
-            child: Chip(
-              label: Text('Kelas ${santri.kelas}'),
+
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Riwayat Hafalan',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ),
           ),
-          const SizedBox(height: 24),
-          const Divider(),
-          _barisInfo(
-            context,
-            'NIS',
-            santri.nis,
-            Icons.badge_outlined,
-          ),
-          _barisInfo(
-            context,
-            'Nama Santri',
-            santri.nama,
-            Icons.person_outline,
-          ),
-          _barisInfo(
-            context,
-            'Kelas',
-            santri.kelas,
-            Icons.class_outlined,
-          ),
-          _barisInfo(
-            context,
-            'No. WhatsApp Orang Tua',
-            santri.noWaOrtu,
-            Icons.phone_outlined,
-          ),
-          _barisInfo(
-            context,
-            'Alamat',
-            santri.alamat,
-            Icons.home_outlined,
-          ),
+
+          Expanded(child: _timeline()),
         ],
       ),
     );
   }
 
-  Widget _barisInfo(
-      BuildContext context,
-      String judul,
-      String isi,
-      IconData ikon,
-      ) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            ikon,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  judul,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  isi.isEmpty ? '-' : isi,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-              ],
+  Widget _timeline() {
+    if (_memuat) {
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
+    }
+
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_error!),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: _muat,
+              child: const Text('Coba Lagi'),
             ),
+          ],
+        ),
+      );
+    }
+
+    final data = _hafalan ?? [];
+
+    if (data.isEmpty) {
+      return const Kosong(
+        'Belum ada setoran hafalan.',
+      );
+    }
+
+    final warna = Theme.of(context).colorScheme;
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(12),
+      itemCount: data.length,
+      itemBuilder: (context, i) {
+        final h = data[i];
+
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Column(
+                children: [
+                  const SizedBox(height: 18),
+                  CircleAvatar(
+                    radius: 6,
+                    backgroundColor: warna.primary,
+                  ),
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      color: warna.outlineVariant,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Card(
+                  child: ListTile(
+                    title: Text(
+                      '${h.surah} ${h.ayatAwal}-${h.ayatAkhir}',
+                    ),
+                    subtitle: Text(
+                      '${tanggalIndoIso(h.tanggalSetor)} • ${h.jenis}'
+                          '${h.catatan.isEmpty ? '' : '\n${h.catatan}'}',
+                    ),
+                    onTap: () => _buka(
+                      HafalanFormScreen(
+                        santri: _santri,
+                        hafalan: h,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

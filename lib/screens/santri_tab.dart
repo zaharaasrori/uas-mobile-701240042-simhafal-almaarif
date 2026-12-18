@@ -6,6 +6,7 @@ import '../data/db.dart';
 import '../data/models.dart';
 import '../providers/santri_provider.dart';
 import 'common.dart';
+import 'santri_detail_screen.dart';
 import 'santri_form_screen.dart';
 
 class SantriTab extends StatefulWidget {
@@ -80,6 +81,17 @@ class _SantriTabState extends State<SantriTab> {
     }
   }
 
+  Future<void> _bukaDetail(Santri santri) async {
+    await buka(
+      context,
+      SantriDetailScreen(santri: santri),
+    );
+
+    if (mounted) {
+      await _muatData();
+    }
+  }
+
   Future<void> _hapusSantri(Santri santri) async {
     final yakin = await konfirmasi(
       context,
@@ -130,9 +142,7 @@ class _SantriTabState extends State<SantriTab> {
                 ),
                 onChanged: (_) => _muatData(),
               ),
-
               const SizedBox(height: 12),
-
               DropdownButtonFormField<String?>(
                 initialValue: _kelasDipilih,
                 decoration: const InputDecoration(
@@ -157,9 +167,7 @@ class _SantriTabState extends State<SantriTab> {
                   _muatData();
                 },
               ),
-
               const SizedBox(height: 12),
-
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -171,7 +179,6 @@ class _SantriTabState extends State<SantriTab> {
             ],
           ),
         ),
-
         Expanded(
           child: _isiDaftar(provider, santri),
         ),
@@ -231,6 +238,7 @@ class _SantriTabState extends State<SantriTab> {
                 'NIS: ${data.nis}\nKelas: ${data.kelas}',
               ),
               isThreeLine: true,
+              onTap: () => _bukaDetail(data),
               trailing: PopupMenuButton<String>(
                 onSelected: (pilihan) {
                   if (pilihan == 'edit') {

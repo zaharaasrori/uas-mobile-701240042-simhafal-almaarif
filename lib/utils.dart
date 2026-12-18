@@ -1,10 +1,19 @@
 
 const _bulan = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
 ];
 
-/// Format tanggal untuk database: yyyy-MM-dd.
 String isoDate(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-'
         '${d.month.toString().padLeft(2, '0')}-'
@@ -16,7 +25,6 @@ String tanggalIndo(DateTime d) =>
 String tanggalIndoIso(String iso) =>
     tanggalIndo(DateTime.parse(iso));
 
-/// Mengubah nomor 08xx atau +62xx menjadi 62xx.
 String normalisasiWa(String input) {
   var n = input.replaceAll(RegExp(r'[^0-9]'), '');
 
@@ -45,7 +53,9 @@ String? validasiWa(String? v) {
 
   final n = normalisasiWa(v);
 
-  if (!n.startsWith('628') || n.length < 11 || n.length > 15) {
+  if (!n.startsWith('628') ||
+      n.length < 11 ||
+      n.length > 15) {
     return 'Nomor tidak valid (contoh: 081234567890)';
   }
 

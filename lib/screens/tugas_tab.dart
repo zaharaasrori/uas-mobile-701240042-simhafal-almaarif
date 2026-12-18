@@ -72,6 +72,7 @@ class _TugasTabState extends State<TugasTab> {
         instruksi: form.instruksi,
         surahTarget: form.surah,
         batasWaktu: isoDate(form.batasWaktu),
+        status: 'Belum',
       );
 
       await Db.instance.tambahTugasRumah(tugas);
@@ -86,7 +87,10 @@ class _TugasTabState extends State<TugasTab> {
     }
   }
 
-  Future<void> _ubahStatus(TugasRumah tugas, String status) async {
+  Future<void> _ubahStatus(
+      TugasRumah tugas,
+      String status,
+      ) async {
     try {
       await Db.instance.ubahStatusTugas(
         tugas.id!,
@@ -177,6 +181,8 @@ class _TugasTabState extends State<TugasTab> {
         itemBuilder: (context, index) {
           final tugas = _tugas[index];
 
+          final namaSantri = tugas.namaSantri ?? '';
+
           return Card(
             child: Padding(
               padding: const EdgeInsets.all(12),
@@ -187,10 +193,12 @@ class _TugasTabState extends State<TugasTab> {
                     children: [
                       Expanded(
                         child: Text(
-                          tugas.namaSantri.isEmpty
+                          namaSantri.isEmpty
                               ? 'Santri'
-                              : tugas.namaSantri,
-                          style: Theme.of(context).textTheme.titleMedium,
+                              : namaSantri,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium,
                         ),
                       ),
                       PopupMenuButton<String>(
@@ -212,7 +220,10 @@ class _TugasTabState extends State<TugasTab> {
                   if (tugas.surahTarget.isNotEmpty)
                     Text('Target: ${tugas.surahTarget}'),
                   const SizedBox(height: 6),
-                  Text('Batas waktu: ${tanggalIndoIso(tugas.batasWaktu)}'),
+                  Text(
+                    'Batas waktu: '
+                        '${tanggalIndoIso(tugas.batasWaktu)}',
+                  ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     initialValue: tugas.status,
@@ -272,6 +283,7 @@ class _DialogTugasState extends State<_DialogTugas> {
   final _surah = TextEditingController();
 
   int? _santriId;
+
   DateTime _batasWaktu = DateTime.now().add(
     const Duration(days: 1),
   );
@@ -305,7 +317,8 @@ class _DialogTugasState extends State<_DialogTugas> {
   }
 
   void _simpan() {
-    if (!_form.currentState!.validate() || _santriId == null) {
+    if (!_form.currentState!.validate() ||
+        _santriId == null) {
       return;
     }
 
@@ -354,7 +367,8 @@ class _DialogTugasState extends State<_DialogTugas> {
                   labelText: 'Instruksi Tugas',
                 ),
                 maxLines: 2,
-                validator: (value) => wajib(value, 'Instruksi'),
+                validator: (value) =>
+                    wajib(value, 'Instruksi'),
               ),
               const SizedBox(height: 12),
               TextFormField(

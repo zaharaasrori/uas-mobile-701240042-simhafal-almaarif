@@ -1,8 +1,4 @@
 
-const statusPresensi = ['Hadir', 'Izin', 'Sakit', 'Alfa'];
-const jenisHafalan = ['Baru', 'Murojaah'];
-const statusTugas = ['Belum', 'Sedang', 'Selesai'];
-
 class Santri {
   final int? id;
   final String nis;
@@ -12,7 +8,7 @@ class Santri {
   final String alamat;
   final String? fotoPath;
 
-  const Santri({
+  Santri({
     this.id,
     required this.nis,
     required this.nama,
@@ -22,25 +18,29 @@ class Santri {
     this.fotoPath,
   });
 
-  Map<String, Object?> toMap() => {
-    'id': id,
-    'nis': nis,
-    'nama': nama,
-    'kelas': kelas,
-    'no_wa_ortu': noWaOrtu,
-    'alamat': alamat,
-    'foto_path': fotoPath,
-  };
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'nis': nis,
+      'nama': nama,
+      'kelas': kelas,
+      'no_wa_ortu': noWaOrtu,
+      'alamat': alamat,
+      'foto_path': fotoPath,
+    };
+  }
 
-  factory Santri.fromMap(Map<String, Object?> m) => Santri(
-    id: m['id'] as int?,
-    nis: m['nis'] as String,
-    nama: m['nama'] as String,
-    kelas: m['kelas'] as String,
-    noWaOrtu: m['no_wa_ortu'] as String,
-    alamat: m['alamat'] as String,
-    fotoPath: m['foto_path'] as String?,
-  );
+  factory Santri.fromMap(Map<String, dynamic> map) {
+    return Santri(
+      id: map['id'] as int?,
+      nis: map['nis'] as String,
+      nama: map['nama'] as String,
+      kelas: map['kelas'] as String,
+      noWaOrtu: map['no_wa_ortu'] as String,
+      alamat: map['alamat'] as String,
+      fotoPath: map['foto_path'] as String?,
+    );
+  }
 }
 
 class Hafalan {
@@ -53,7 +53,7 @@ class Hafalan {
   final String jenis;
   final String catatan;
 
-  const Hafalan({
+  Hafalan({
     this.id,
     required this.santriId,
     required this.tanggalSetor,
@@ -61,32 +61,34 @@ class Hafalan {
     required this.ayatAwal,
     required this.ayatAkhir,
     required this.jenis,
-    this.catatan = '',
+    required this.catatan,
   });
 
-  int get jumlahAyat => ayatAkhir - ayatAwal + 1;
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'santri_id': santriId,
+      'tanggal_setor': tanggalSetor,
+      'surah': surah,
+      'ayat_awal': ayatAwal,
+      'ayat_akhir': ayatAkhir,
+      'jenis': jenis,
+      'catatan': catatan,
+    };
+  }
 
-  Map<String, Object?> toMap() => {
-    'id': id,
-    'santri_id': santriId,
-    'tanggal_setor': tanggalSetor,
-    'surah': surah,
-    'ayat_awal': ayatAwal,
-    'ayat_akhir': ayatAkhir,
-    'jenis': jenis,
-    'catatan_ustaz': catatan,
-  };
-
-  factory Hafalan.fromMap(Map<String, Object?> m) => Hafalan(
-    id: m['id'] as int?,
-    santriId: m['santri_id'] as int,
-    tanggalSetor: m['tanggal_setor'] as String,
-    surah: m['surah'] as String,
-    ayatAwal: m['ayat_awal'] as int,
-    ayatAkhir: m['ayat_akhir'] as int,
-    jenis: m['jenis'] as String,
-    catatan: (m['catatan_ustaz'] as String?) ?? '',
-  );
+  factory Hafalan.fromMap(Map<String, dynamic> map) {
+    return Hafalan(
+      id: map['id'] as int?,
+      santriId: map['santri_id'] as int,
+      tanggalSetor: map['tanggal_setor'] as String,
+      surah: map['surah'] as String,
+      ayatAwal: map['ayat_awal'] as int,
+      ayatAkhir: map['ayat_akhir'] as int,
+      jenis: map['jenis'] as String,
+      catatan: (map['catatan'] as String?) ?? '',
+    );
+  }
 }
 
 class TugasRumah {
@@ -96,37 +98,59 @@ class TugasRumah {
   final String surahTarget;
   final String batasWaktu;
   final String status;
-  final String namaSantri;
-  final String kelas;
+  final String? namaSantri;
+  final String? kelas;
 
-  const TugasRumah({
+  TugasRumah({
     this.id,
     required this.santriId,
     required this.instruksi,
-    this.surahTarget = '',
+    required this.surahTarget,
     required this.batasWaktu,
-    this.status = 'Belum',
-    this.namaSantri = '',
-    this.kelas = '',
+    required this.status,
+    this.namaSantri,
+    this.kelas,
   });
 
-  Map<String, Object?> toMap() => {
-    'id': id,
-    'santri_id': santriId,
-    'instruksi': instruksi,
-    'surah_target': surahTarget,
-    'batas_waktu': batasWaktu,
-    'status_tugas': status,
-  };
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'santri_id': santriId,
+      'instruksi': instruksi,
+      'surah_target': surahTarget,
+      'batas_waktu': batasWaktu,
+      'status': status,
+    };
+  }
 
-  factory TugasRumah.fromMap(Map<String, Object?> m) => TugasRumah(
-    id: m['id'] as int?,
-    santriId: m['santri_id'] as int,
-    instruksi: m['instruksi'] as String,
-    surahTarget: (m['surah_target'] as String?) ?? '',
-    batasWaktu: m['batas_waktu'] as String,
-    status: m['status_tugas'] as String,
-    namaSantri: (m['nama'] as String?) ?? '',
-    kelas: (m['kelas'] as String?) ?? '',
-  );
+  factory TugasRumah.fromMap(Map<String, dynamic> map) {
+    return TugasRumah(
+      id: map['id'] as int?,
+      santriId: map['santri_id'] as int,
+      instruksi: map['instruksi'] as String,
+      surahTarget: (map['surah_target'] as String?) ?? '',
+      batasWaktu: map['batas_waktu'] as String,
+      status: map['status'] as String,
+      namaSantri: map['nama_santri'] as String?,
+      kelas: map['kelas'] as String?,
+    );
+  }
 }
+
+const statusPresensi = [
+  'Hadir',
+  'Izin',
+  'Sakit',
+  'Alfa',
+];
+
+const jenisHafalan = [
+  'Baru',
+  'Murojaah',
+];
+
+const statusTugas = [
+  'Belum',
+  'Sedang',
+  'Selesai',
+];

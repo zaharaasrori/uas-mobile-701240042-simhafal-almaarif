@@ -25,18 +25,18 @@ class Db {
     return openDatabase(
       path,
       version: 1,
-      onConfigure: (d) async {
-        await d.execute('PRAGMA foreign_keys = ON');
+      onConfigure: (database) async {
+        await database.execute('PRAGMA foreign_keys = ON');
       },
-      onCreate: (d, version) async {
-        await d.execute('''
+      onCreate: (database, version) async {
+        await database.execute('''
           CREATE TABLE admin(
             username TEXT PRIMARY KEY,
             password_hash TEXT NOT NULL
           )
         ''');
 
-        await d.execute('''
+        await database.execute('''
           CREATE TABLE santri(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             nis TEXT NOT NULL UNIQUE,
@@ -48,7 +48,7 @@ class Db {
           )
         ''');
 
-        await d.execute('''
+        await database.execute('''
           CREATE TABLE presensi(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             santri_id INTEGER NOT NULL REFERENCES santri(id) ON DELETE CASCADE,
@@ -58,7 +58,7 @@ class Db {
           )
         ''');
 
-        await d.execute('''
+        await database.execute('''
           CREATE TABLE hafalan(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             santri_id INTEGER NOT NULL REFERENCES santri(id) ON DELETE CASCADE,
@@ -71,7 +71,7 @@ class Db {
           )
         ''');
 
-        await d.execute('''
+        await database.execute('''
           CREATE TABLE tugas_rumah(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             santri_id INTEGER NOT NULL REFERENCES santri(id) ON DELETE CASCADE,
@@ -82,7 +82,7 @@ class Db {
           )
         ''');
 
-        await d.insert('admin', {
+        await database.insert('admin', {
           'username': 'admin',
           'password_hash': _hash('admin123'),
         });
@@ -94,6 +94,7 @@ class Db {
     return sha256.convert(utf8.encode(password)).toString();
   }
 
+  // LOGIN ADMIN
   Future<bool> login(String username, String password) async {
     final rows = await (await db).query(
       'admin',
@@ -104,7 +105,7 @@ class Db {
     return rows.isNotEmpty;
   }
 
-  // Menampilkan semua data santri.
+  // DATA SANTRI
   Future<List<Santri>> daftarSantri({
     String cari = '',
     String? kelas,
@@ -134,30 +135,21 @@ class Db {
     return rows.map((row) => Santri.fromMap(row)).toList();
   }
 
-  // Menampilkan daftar kelas.
   Future<List<String>> daftarKelas() async {
     final rows = await (await db).rawQuery(
       'SELECT DISTINCT kelas FROM santri ORDER BY kelas ASC',
     );
 
-    return rows
-        .map((row) => row['kelas'] as String)
-        .toList();
+    return rows.map((row) => row['kelas'] as String).toList();
   }
 
-  // Menambahkan santri baru.
   Future<int> tambahSantri(Santri santri) async {
     final map = santri.toMap();
     map.remove('id');
 
-    return (await db).insert(
-      'santri',
-      map,
-      conflictAlgorithm: ConflictAlgorithm.abort,
-    );
+    return (await db).insert('santri', map);
   }
 
-  // Mengubah data santri.
   Future<int> ubahSantri(Santri santri) async {
     if (santri.id == null) {
       throw ArgumentError('ID santri tidak boleh kosong');
@@ -171,7 +163,6 @@ class Db {
     );
   }
 
-  // Menghapus data santri.
   Future<int> hapusSantri(int id) async {
     return (await db).delete(
       'santri',
@@ -180,7 +171,7 @@ class Db {
     );
   }
 
-  // Menyimpan presensi santri.
+  // PRESENSI
   Future<void> simpanPresensi(
       int santriId,
       String tanggal,
@@ -197,7 +188,6 @@ class Db {
     );
   }
 
-  // Menampilkan presensi berdasarkan tanggal.
   Future<List<Map<String, Object?>>> daftarPresensi(
       String tanggal,
       ) async {
@@ -213,37 +203,99 @@ class Db {
     );
   }
 
-  // Menampilkan semua tugas rumah.
-  Future<List<TugasRumah>> daftarTugasRumah() async {
-    final rows = await (await db).rawQuery('''
-      SELECT tugas_rumah.*, santri.nama, santri.kelas
-      FROM tugas_rumah
-      INNER JOIN santri
-        ON santri.id = tugas_rumah.santri_id
-      ORDER BY tugas_rumah.id DESC
-    ''');
+  // RIWAYAT HAFALAN
+  Future<List<Hafalan>> riwayatHafalan(int santriId) async {
+    final rows = await (await db).rawQuery(
+      '''
+      SELECT *,
+        catatan_ustaz AS catatan
+      FROM hafalan
+      WHERE santri_id = ?
+      ORDER BY tanggal_setor DESC, id DESC
+      ''',
+      [santriId],
+    );
 
-    return rows
-        .map((row) => TugasRumah.fromMap(row))
-        .toList();
+    return rows.map((row) => Hafalan.fromMap(row)).toList();
   }
 
-  // Menambahkan tugas rumah.
-  Future<int> tambahTugasRumah(TugasRumah tugas) async {
-    final map = tugas.toMap();
-    map.remove('id');
-
+  // TAMBAH HAFALAN
+  Future<int> tambahHafalan(Hafalan hafalan) async {
     return (await db).insert(
-      'tugas_rumah',
-      map,
+      'hafalan',
+      {
+        'santri_id': hafalan.santriId,
+        'tanggal_setor': hafalan.tanggalSetor,
+        'surah': hafalan.surah,
+        'ayat_awal': hafalan.ayatAwal,
+        'ayat_akhir': hafalan.ayatAkhir,
+        'jenis': hafalan.jenis,
+        'catatan_ustaz': hafalan.catatan,
+      },
     );
   }
 
-  // Mengubah status tugas.
-  Future<int> ubahStatusTugas(
-      int id,
-      String status,
-      ) async {
+  // EDIT HAFALAN
+  Future<int> ubahHafalan(Hafalan hafalan) async {
+    if (hafalan.id == null) {
+      throw ArgumentError('ID hafalan tidak boleh kosong');
+    }
+
+    return (await db).update(
+      'hafalan',
+      {
+        'santri_id': hafalan.santriId,
+        'tanggal_setor': hafalan.tanggalSetor,
+        'surah': hafalan.surah,
+        'ayat_awal': hafalan.ayatAwal,
+        'ayat_akhir': hafalan.ayatAkhir,
+        'jenis': hafalan.jenis,
+        'catatan_ustaz': hafalan.catatan,
+      },
+      where: 'id = ?',
+      whereArgs: [hafalan.id],
+    );
+  }
+
+  // HAPUS HAFALAN
+  Future<int> hapusHafalan(int id) async {
+    return (await db).delete(
+      'hafalan',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  // TUGAS RUMAH
+  Future<List<TugasRumah>> daftarTugasRumah() async {
+    final rows = await (await db).rawQuery('''
+      SELECT
+        tugas_rumah.*,
+        tugas_rumah.status_tugas AS status,
+        santri.nama,
+        santri.kelas
+      FROM tugas_rumah
+      INNER JOIN santri ON santri.id = tugas_rumah.santri_id
+      ORDER BY tugas_rumah.id DESC
+    ''');
+
+    return rows.map((row) => TugasRumah.fromMap(row)).toList();
+  }
+
+  Future<int> tambahTugasRumah(TugasRumah tugas) async {
+    return (await db).insert(
+      'tugas_rumah',
+      {
+        'santri_id': tugas.santriId,
+        'instruksi': tugas.instruksi,
+        'surah_target': tugas.surahTarget,
+        'batas_waktu': tugas.batasWaktu,
+        'status_tugas': tugas.status,
+      },
+    );
+  }
+
+  Future<int> ubahStatusTugas(int id, String status) async {
     return (await db).update(
       'tugas_rumah',
       {'status_tugas': status},
@@ -252,7 +304,6 @@ class Db {
     );
   }
 
-  // Menghapus tugas rumah.
   Future<int> hapusTugasRumah(int id) async {
     return (await db).delete(
       'tugas_rumah',
@@ -260,5 +311,4 @@ class Db {
       whereArgs: [id],
     );
   }
-
 }
