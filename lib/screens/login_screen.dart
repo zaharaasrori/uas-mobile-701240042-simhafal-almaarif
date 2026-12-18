@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../data/db.dart';
 import '../utils.dart';
 import 'home_screen.dart';
+import 'reset_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -70,6 +71,15 @@ class _LoginScreenState extends State<LoginScreen> {
         _error = 'Terjadi kesalahan. Silakan coba lagi.';
       });
     }
+  }
+
+  void _bukaResetPassword() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ResetPasswordScreen(),
+      ),
+    );
   }
 
   @override
@@ -304,7 +314,20 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 12),
+
+                  TextButton(
+                    onPressed: _proses ? null : _bukaResetPassword,
+                    child: const Text(
+                      'Lupa Username/Password?',
+                      style: TextStyle(
+                        color: hijau,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
 
                   const Text(
                     'PONDOK PESANTREN AL-MA’ARIF JAMBI',

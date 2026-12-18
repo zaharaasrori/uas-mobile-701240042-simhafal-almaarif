@@ -12,6 +12,8 @@ class Db {
 
   static final Db instance = Db._();
 
+  static const String kodePemulihanAwal = 'MAARIF-RESET-2026';
+
   Future<Database>? _db;
 
   Future<Database> get db => _db ??= _open();
@@ -24,7 +26,7 @@ class Db {
 
     return openDatabase(
       path,
-      version: 1,
+      version: 2,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
       },
@@ -32,7 +34,8 @@ class Db {
         await database.execute('''
           CREATE TABLE admin(
             username TEXT PRIMARY KEY,
-            password_hash TEXT NOT NULL
+            password_hash TEXT NOT NULL,
+            recovery_code_hash TEXT
           )
         ''');
 
@@ -85,7 +88,22 @@ class Db {
         await database.insert('admin', {
           'username': 'admin',
           'password_hash': _hash('admin123'),
+          'recovery_code_hash': _hash(kodePemulihanAwal),
         });
+      },
+      onUpgrade: (database, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await database.execute(
+            'ALTER TABLE admin ADD COLUMN recovery_code_hash TEXT',
+          );
+
+          await database.update(
+            'admin',
+            {
+              'recovery_code_hash': _hash(kodePemulihanAwal),
+            },
+          );
+        }
       },
     );
   }
@@ -99,10 +117,41 @@ class Db {
     final rows = await (await db).query(
       'admin',
       where: 'username = ? AND password_hash = ?',
-      whereArgs: [username, _hash(password)],
+      whereArgs: [username.trim(), _hash(password)],
     );
 
     return rows.isNotEmpty;
+  }
+
+  // RESET USERNAME DAN PASSWORD ADMIN
+  Future<bool> resetAdminAccount({
+    required String kodePemulihan,
+    required String usernameBaru,
+    required String passwordBaru,
+  }) async {
+    final database = await db;
+
+    final admin = await database.query(
+      'admin',
+      where: 'recovery_code_hash = ?',
+      whereArgs: [_hash(kodePemulihan.trim())],
+    );
+
+    if (admin.isEmpty) {
+      return false;
+    }
+
+    await database.update(
+      'admin',
+      {
+        'username': usernameBaru.trim(),
+        'password_hash': _hash(passwordBaru),
+      },
+      where: 'recovery_code_hash = ?',
+      whereArgs: [_hash(kodePemulihan.trim())],
+    );
+
+    return true;
   }
 
   // DATA SANTRI
