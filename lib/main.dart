@@ -5,10 +5,15 @@ import 'package:provider/provider.dart';
 
 import 'providers/santri_provider.dart';
 import 'screens/login_screen.dart';
+import 'services/notification_service.dart';
 import 'theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Inisialisasi layanan notifikasi.
+  await NotificationService.instance.init();
+
   runApp(const SimahfalApp());
 }
 
