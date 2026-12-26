@@ -16,10 +16,12 @@ class RekapMassalScreen extends StatefulWidget {
 class _PenerimaRekap {
   final Santri santri;
   final List<Hafalan> hafalan;
+  final List<Map<String, Object?>> presensi;
 
   _PenerimaRekap({
     required this.santri,
     required this.hafalan,
+    required this.presensi,
   });
 }
 
@@ -54,8 +56,12 @@ class _RekapMassalScreenState extends State<RekapMassalScreen> {
   Future<void> _muatRekap() async {
     try {
       final semuaSantri = await Db.instance.daftarSantri();
+
       final sekarang = DateTime.now();
       final batas = sekarang.subtract(const Duration(days: 15));
+
+      final dariTanggal = batas.toIso8601String().split('T').first;
+      final sampaiTanggal = sekarang.toIso8601String().split('T').first;
 
       final daftar = <_PenerimaRekap>[];
       int nomorTidakValid = 0;
@@ -68,10 +74,11 @@ class _RekapMassalScreenState extends State<RekapMassalScreen> {
           continue;
         }
 
+        // Mengambil riwayat hafalan 15 hari terakhir.
         final semuaHafalan =
-        await Db.instance.riwayatHafalan(santri.id!);
+            await Db.instance.riwayatHafalan(santri.id!);
 
-        final laporan = semuaHafalan.where((h) {
+        final laporanHafalan = semuaHafalan.where((h) {
           final tanggal = DateTime.tryParse(h.tanggalSetor);
 
           return tanggal != null &&
@@ -79,10 +86,18 @@ class _RekapMassalScreenState extends State<RekapMassalScreen> {
               !tanggal.isAfter(sekarang);
         }).toList();
 
+        // Mengambil riwayat presensi 15 hari terakhir.
+        final laporanPresensi = await Db.instance.riwayatPresensi(
+          santri.id!,
+          dariTanggal: dariTanggal,
+          sampaiTanggal: sampaiTanggal,
+        );
+
         daftar.add(
           _PenerimaRekap(
             santri: santri,
-            hafalan: laporan,
+            hafalan: laporanHafalan,
+            presensi: laporanPresensi,
           ),
         );
       }
@@ -98,7 +113,7 @@ class _RekapMassalScreenState extends State<RekapMassalScreen> {
       if (!mounted) return;
 
       setState(() {
-        _error = 'Gagal menyiapkan rekap hafalan.';
+        _error = 'Gagal menyiapkan rekap: $e';
         _memuat = false;
       });
     }
@@ -106,7 +121,8 @@ class _RekapMassalScreenState extends State<RekapMassalScreen> {
 
   String _buatPesan(_PenerimaRekap data) {
     final santri = data.santri;
-    final laporan = data.hafalan;
+    final laporanHafalan = data.hafalan;
+    final laporanPresensi = data.presensi;
 
     final buffer = StringBuffer();
 
@@ -114,24 +130,79 @@ class _RekapMassalScreenState extends State<RekapMassalScreen> {
     buffer.writeln();
     buffer.writeln('Yth. Orang Tua/Wali dari ${santri.nama},');
     buffer.writeln();
-    buffer.writeln('Berikut laporan perkembangan hafalan santri:');
+    buffer.writeln('Berikut laporan perkembangan santri:');
     buffer.writeln();
     buffer.writeln('Nama: ${santri.nama}');
     buffer.writeln('NIS: ${santri.nis}');
     buffer.writeln('Kelas: ${santri.kelas}');
     buffer.writeln('Periode: 15 hari terakhir');
-    buffer.writeln('Jumlah setoran: ${laporan.length} kali');
     buffer.writeln();
 
-    if (laporan.isEmpty) {
+    // REKAP PRESENSI
+    buffer.writeln('==== REKAP PRESENSI ====');
+    buffer.writeln('Jumlah catatan presensi: ${laporanPresensi.length}');
+
+    if (laporanPresensi.isEmpty) {
+      buffer.writeln(
+        'Belum terdapat catatan presensi dalam periode ini.',
+      );
+    } else {
+      int hadir = 0;
+      int izin = 0;
+      int sakit = 0;
+      int alfa = 0;
+
+      for (final p in laporanPresensi) {
+        switch (p['status']) {
+          case 'Hadir':
+            hadir++;
+            break;
+          case 'Izin':
+            izin++;
+            break;
+          case 'Sakit':
+            sakit++;
+            break;
+          case 'Alfa':
+            alfa++;
+            break;
+        }
+      }
+
+      buffer.writeln('Hadir: $hadir hari');
+      buffer.writeln('Izin: $izin hari');
+      buffer.writeln('Sakit: $sakit hari');
+      buffer.writeln('Alfa: $alfa hari');
+      buffer.writeln();
+      buffer.writeln('Rincian presensi:');
+
+      for (var i = 0; i < laporanPresensi.length; i++) {
+        final p = laporanPresensi[i];
+        final tanggal = p['tanggal'] as String;
+        final status = p['status'] as String;
+
+        buffer.writeln(
+          '${i + 1}. ${tanggalIndoIso(tanggal)} - $status',
+        );
+      }
+    }
+
+    buffer.writeln();
+
+    // REKAP HAFALAN
+    buffer.writeln('==== REKAP HAFALAN ====');
+    buffer.writeln('Jumlah setoran: ${laporanHafalan.length} kali');
+    buffer.writeln();
+
+    if (laporanHafalan.isEmpty) {
       buffer.writeln(
         'Belum terdapat catatan setoran hafalan dalam periode ini.',
       );
     } else {
       buffer.writeln('Rincian hafalan:');
 
-      for (var i = 0; i < laporan.length; i++) {
-        final h = laporan[i];
+      for (var i = 0; i < laporanHafalan.length; i++) {
+        final h = laporanHafalan[i];
 
         buffer.writeln(
           '${i + 1}. ${h.surah}, ayat ${h.ayatAwal}-${h.ayatAkhir}',
@@ -148,9 +219,7 @@ class _RekapMassalScreenState extends State<RekapMassalScreen> {
     }
 
     buffer.writeln();
-    buffer.writeln(
-      'Terima kasih atas perhatian dan dukungannya.',
-    );
+    buffer.writeln('Terima kasih atas perhatian dan dukungannya.');
     buffer.writeln('Wassalamu’alaikum warahmatullahi wabarakatuh.');
     buffer.writeln();
     buffer.writeln('SIMAHFAL Al-Ma’arif');
@@ -378,6 +447,7 @@ class _RekapMassalScreenState extends State<RekapMassalScreen> {
                 Text('Kelas: ${santri.kelas}'),
                 Text('WhatsApp orang tua: ${santri.noWaOrtu}'),
                 const Divider(height: 24),
+                Text('Jumlah presensi: ${data.presensi.length} catatan'),
                 Text('Jumlah setoran: ${data.hafalan.length} kali'),
                 const Text('Periode: 15 hari terakhir'),
               ],
@@ -389,12 +459,12 @@ class _RekapMassalScreenState extends State<RekapMassalScreen> {
           onPressed: _membukaWa ? null : _bukaWhatsApp,
           icon: _membukaWa
               ? const SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-            ),
-          )
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                  ),
+                )
               : const Icon(Icons.chat),
           label: Text(
             _membukaWa
@@ -415,8 +485,8 @@ class _RekapMassalScreenState extends State<RekapMassalScreen> {
         const SizedBox(height: 12),
         const Text(
           'Catatan: Setelah WhatsApp terbuka, tekan tombol Kirim di WhatsApp. '
-              'Kembali ke aplikasi ini setelah selesai, lalu tekan '
-              '"Sudah Dikirim, Berikutnya".',
+          'Kembali ke aplikasi ini setelah selesai, lalu tekan '
+          '"Sudah Dikirim, Berikutnya".',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 12),
         ),
