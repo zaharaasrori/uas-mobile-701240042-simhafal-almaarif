@@ -33,42 +33,43 @@ class NotificationService {
     await android?.requestNotificationsPermission();
   }
 
- Future<void> tesNotifikasi() async {
-  await _notifications.show(
-    id: 101,
-    title: 'Tes SIMAHFAL',
-    body: 'Notifikasi SIMAHFAL berhasil ditampilkan.',
-    notificationDetails: const NotificationDetails(
-      android: AndroidNotificationDetails(
-        'rekap_orang_tua',
-        'Pengingat Rekap Orang Tua',
-        channelDescription: 'Pengingat jadwal pengiriman laporan santri',
-        importance: Importance.max,
-        priority: Priority.high,
+  Future<void> tesNotifikasi() async {
+    await _notifications.show(
+      id: 101,
+      title: 'Tes SIMAHFAL',
+      body: 'Notifikasi SIMAHFAL berhasil ditampilkan.',
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'rekap_orang_tua',
+          'Pengingat Rekap Orang Tua',
+          channelDescription: 'Pengingat jadwal pengiriman laporan santri',
+          importance: Importance.max,
+          priority: Priority.high,
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   Future<void> jadwalkanPengingat({
+    required DateTime tanggal,
     required int jam,
     required int menit,
   }) async {
     await _notifications.cancel(id: 100);
 
-    final sekarang = tz.TZDateTime.now(tz.local);
-
-    var jadwal = tz.TZDateTime(
+    final jadwal = tz.TZDateTime(
       tz.local,
-      sekarang.year,
-      sekarang.month,
-      sekarang.day,
+      tanggal.year,
+      tanggal.month,
+      tanggal.day,
       jam,
       menit,
     );
 
-    if (jadwal.isBefore(sekarang)) {
-      jadwal = jadwal.add(const Duration(days: 1));
+    final sekarang = tz.TZDateTime.now(tz.local);
+
+    if (!jadwal.isAfter(sekarang)) {
+      throw Exception('Tanggal dan jam pengingat harus di masa depan.');
     }
 
     await _notifications.zonedSchedule(
@@ -90,6 +91,6 @@ class NotificationService {
   }
 
   Future<void> batalkanPengingat() async {
- await _notifications.cancel(id: 100);
+    await _notifications.cancel(id: 100);
   }
 }

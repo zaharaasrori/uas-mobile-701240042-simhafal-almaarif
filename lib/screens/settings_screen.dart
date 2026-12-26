@@ -12,9 +12,28 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  DateTime _tanggalPengingat = DateTime.now();
   TimeOfDay _jamPengingat = const TimeOfDay(hour: 19, minute: 0);
+
   bool _pengingatAktif = false;
   bool _memproses = false;
+
+  Future<void> _pilihTanggal() async {
+    final sekarang = DateTime.now();
+
+    final hasil = await showDatePicker(
+      context: context,
+      initialDate: _tanggalPengingat,
+      firstDate: DateTime(sekarang.year, sekarang.month, sekarang.day),
+      lastDate: DateTime(2100),
+    );
+
+    if (hasil != null) {
+      setState(() {
+        _tanggalPengingat = hasil;
+      });
+    }
+  }
 
   Future<void> _pilihJam() async {
     final hasil = await showTimePicker(
@@ -57,12 +76,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _aktifkanPengingat() async {
+    final sekarang = DateTime.now();
+
+    final jadwal = DateTime(
+      _tanggalPengingat.year,
+      _tanggalPengingat.month,
+      _tanggalPengingat.day,
+      _jamPengingat.hour,
+      _jamPengingat.minute,
+    );
+
+    if (!jadwal.isAfter(sekarang)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Pilih tanggal dan jam yang masih akan datang.',
+          ),
+        ),
+      );
+      return;
+    }
+
     setState(() => _memproses = true);
 
     try {
       await NotificationService.instance.mintaIzin();
 
       await NotificationService.instance.jadwalkanPengingat(
+        tanggal: _tanggalPengingat,
         jam: _jamPengingat.hour,
         menit: _jamPengingat.minute,
       );
@@ -75,7 +116,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Pengingat rekap berhasil dijadwalkan.'),
+          content: Text('Pengingat berhasil dijadwalkan.'),
         ),
       );
     } catch (e) {
@@ -123,6 +164,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tanggalTampil =
+        MaterialLocalizations.of(context).formatMediumDate(
+      _tanggalPengingat,
+    );
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Pengaturan'),
@@ -153,10 +199,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: 10),
                   const Text(
-                    'Atur waktu agar admin ingat mengirim laporan '
-                    'hafalan dan presensi santri kepada orang tua.',
+                    'Tentukan tanggal dan jam untuk mengingatkan '
+                    'admin mengirim laporan hafalan dan presensi '
+                    'santri kepada orang tua.',
                   ),
                   const SizedBox(height: 18),
+
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.calendar_month),
+                    title: const Text('Tanggal pengingat'),
+                    subtitle: Text(tanggalTampil),
+                    trailing: const Icon(Icons.edit),
+                    onTap: _memproses ? null : _pilihTanggal,
+                  ),
+
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.access_time),
@@ -165,7 +222,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     trailing: const Icon(Icons.edit),
                     onTap: _memproses ? null : _pilihJam,
                   ),
+
                   const SizedBox(height: 12),
+
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
@@ -175,7 +234,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       label: const Text('Aktifkan Pengingat'),
                     ),
                   ),
+
                   const SizedBox(height: 8),
+
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
@@ -186,7 +247,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       label: const Text('Batalkan Pengingat'),
                     ),
                   ),
+
                   const SizedBox(height: 8),
+
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
@@ -195,13 +258,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       label: const Text('Tes Notifikasi'),
                     ),
                   ),
+
                   if (_pengingatAktif) ...[
                     const SizedBox(height: 10),
                     const Text(
-                      'Pengingat aktif untuk jadwal berikutnya.',
+                      'Pengingat sudah dijadwalkan untuk tanggal '
+                      'dan jam yang dipilih.',
                       style: TextStyle(color: Colors.green),
                     ),
                   ],
+
                   if (_memproses)
                     const Padding(
                       padding: EdgeInsets.only(top: 12),
@@ -213,7 +279,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
+
           const SizedBox(height: 24),
+
           FilledButton.icon(
             icon: const Icon(Icons.logout),
             label: const Text('Logout'),
