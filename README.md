@@ -4,6 +4,8 @@
 
 SIMAHFAL Al-Ma'arif merupakan aplikasi berbasis Android yang dikembangkan menggunakan Flutter untuk membantu pengelolaan data santri, pencatatan presensi, pemantauan hafalan, pengelolaan tugas rumah, serta penyampaian laporan perkembangan santri kepada orang tua melalui WhatsApp.
 
+## SCREENSHOT TERSEDIA LENGKAP DI FOLDER SCREENSHOOT
+
 ## Fitur Aplikasi
 
 ### 1. Login Admin
